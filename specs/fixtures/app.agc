@@ -4,19 +4,17 @@
 import Cookie from "std/cookie"
 import EAG from "std/eag"
 import HTML from "std/html"
-import Bond from "../../bond"
+import Bond from "../../src/bond"
 
 type Producers = Channel[Task[Void]]
 
 # The same app with custom handlers for a path with no route and for a failure. The error handler answers by path so
 # that one app shows each case: it gives an error for /filter-error and crashes for /boom-again.
 def build_custom(producers: Producers) -> Bond.App
-  (
-    build(producers)
+  build(producers)
     |> Bond.get("/boom-again", &boom)
     |> Bond.not_found(&custom_not_found)
     |> Bond.on_error(&custom_error)
-  )
 end
 
 ## A small app with `Bond.csrf`: `GET /balance` is safe, and `/transfer` answers every unsafe method. The app with
@@ -27,15 +25,13 @@ def build_csrf(allowed: Bool) -> Bond.App
     origins = ["https://admin.example.net"]
   end
 
-  (
-    Bond.app()
+  Bond.app()
     |> Bond.csrf(origins)
     |> Bond.get("/balance", &balance)
     |> Bond.post("/transfer", &transfer)
     |> Bond.put("/transfer", &transfer)
     |> Bond.patch("/transfer", &transfer)
     |> Bond.delete("/transfer", &transfer)
-  )
 end
 
 ## The options of the session app. `rotated` is the app after the secret changed: it signs with the second secret and
@@ -51,8 +47,7 @@ def expired_options() -> Bond.SessionOptions = Bond.SessionOptions(secret: FIRST
 
 ## A small app with the signed cookie sessions (`Bond.sessions`) and a few routes that read and change the session.
 def build_sessions(rotated: Bool) -> Bond.App
-  (
-    Bond.app()
+  Bond.app()
     |> Bond.sessions(session_options(rotated))
     |> Bond.get("/me", &me)
     |> Bond.get("/login/:name", &login_as)
@@ -61,20 +56,17 @@ def build_sessions(rotated: Bool) -> Bond.App
     |> Bond.get("/visits", &visits)
     |> Bond.get("/peek", &me)
     |> Bond.get("/blob", &blob)
-  )
 end
 
 ## A small app whose `before` filter assigns the person of the `x-user` header (a sign-in check that looked them up
 ## once) and whose handlers read it back with `Bond.assigned`.
 def build_assigns() -> Bond.App
-  (
-    Bond.app()
+  Bond.app()
     |> Bond.before(&load_person)
     |> Bond.before(&mark_person)
     |> Bond.get("/me", &who_is_signed_in)
     |> Bond.get("/as-team", &as_team)
     |> Bond.get("/nobody", &nobody)
-  )
 end
 
 def build(producers: Producers) -> Bond.App = build_in("specs/fixtures/public", producers)
@@ -115,8 +107,7 @@ def build_in(public: String, producers: Producers) -> Bond.App
   on_get_events_replaced = handler do |conn| events_replaced(producers, conn) end
   on_get_endless = handler do |conn| endless(producers, stopped, conn) end
 
-  (
-    Bond.app()
+  Bond.app()
     |> Bond.before(&fail_on_request)
     |> Bond.before(&track_visit)
     |> Bond.before(&redirect_legacy)
@@ -220,7 +211,6 @@ def build_in(public: String, producers: Producers) -> Bond.App
     |> Bond.get("/events-replaced", on_get_events_replaced)
     |> Bond.get("/endless", on_get_endless)
     |> Bond.get("/endless-stopped") do |conn| endless_stopped(stopped, conn) end
-  )
 end
 
 private

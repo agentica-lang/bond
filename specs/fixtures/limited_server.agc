@@ -2,7 +2,7 @@
 ## limit of 8 bytes and a request timeout of two seconds. It says the port on its first line.
 
 import HTTP from "std/http"
-import Bond from "../../bond"
+import Bond from "../../src/bond"
 import Fixture from "app"
 
 private

@@ -4,7 +4,7 @@
 ## content, and the path where Bond saved it. Every answer has `X-Upload-Folders`: how many folders of uploads were
 ## made for the request, counted in the `dir` of the uploads by an after filter, before Bond removes its folder.
 
-import Bond from "../../bond"
+import Bond from "../../src/bond"
 
 private
 
@@ -63,19 +63,15 @@ def main() -> Void
 
   dir = Path.join([root, "bond-upload-spec-#{OpenSSL.Random.hex(8)}"]).unwrap!
   Dir.mkdir_private(dir).unwrap!
-  routes = (
-    Bond.app()
+  routes = Bond.app()
     |> Bond.uploads(LIMITS.with(dir: dir))
     |> Bond.get("/hello", &hello)
-  )
 
   made = routes |> Bond.before() do |conn| make_dir(dir, conn) end
   counted = made |> Bond.after() do |conn| count_folders(dir, conn) end
-  app = (
-    counted
+  app = counted
     |> Bond.csrf()
     |> Bond.post("/upload", &upload)
-  )
 
   server = Bond.start(app, "127.0.0.1", 0).unwrap!
   puts("listening on #{Bond.local_port(server)}")

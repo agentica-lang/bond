@@ -15,9 +15,9 @@ trap 'rm -rf "$work"' EXIT
 
 command -v agentica >/dev/null || { echo "check-site-samples: agentica is not on PATH" >&2; exit 2; }
 
-# The files of the package: the library modules, not the specs, examples or tests.
+# The files of the package: the manifest and src/, not the specs, examples or tests.
 mkdir -p "$work/deps/bond"
-cp "$root/agentica.toml" "$root/bond.agc" "$root/testing.agc" "$work/deps/bond/"
+cp "$root/agentica.toml" "$work/deps/bond/"
 cp -r "$root/src" "$work/deps/bond/src"
 
 # The hash of the lock (modules.md of the programming skill): for each .agc file in bytewise order of its path,

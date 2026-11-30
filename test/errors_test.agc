@@ -1,7 +1,7 @@
 import HTTP from "std/http"
 import Cookie from "std/cookie"
-import Bond from "../bond"
-import Testing from "../testing"
+import Bond from "../src/bond"
+import Testing from "../src/testing"
 import Conns from "../src/conn"
 
 private
@@ -20,13 +20,11 @@ end
 def report(conn: Bond.Conn, message: String) -> Result[Bond.Conn] = ok(Bond.text(conn, 500, "failed: #{message}"))
 
 def app() -> Bond.App
-  (
-    Bond.app()
+  Bond.app()
     |> Bond.get("/kind", &with_kind)
     |> Bond.get("/plain", &plain)
     |> Bond.get("/wrapped", &wrapped)
     |> Bond.on_error(&report)
-  )
 end
 
 def body_of(path: String) -> String = String.from_bytes(Testing.request(app(), "GET", path).body).unwrap!

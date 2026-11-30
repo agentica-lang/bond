@@ -18,8 +18,8 @@ jobs:
       - name: Install the pinned Agentica release
         uses: agentica-lang/setup-agentica@v1
         with:
-          version: 0.35.0
-          sha256: 379b0494b84c89b121d089fab9b21879e939a4dd7e89661f6be34e70f13f6322 # linux-x86_64
+          version: 0.40.0
+          sha256: e1a2cf86af96533bafa8825b353515a9e465c16b5769a5db7998be464fa1c281 # linux-x86_64
 
       # The WebSocket client of the specs (package websocket-client, with a manifest of its own in specs/fixtures/ws_client).
       - name: Install the dependencies of the specs

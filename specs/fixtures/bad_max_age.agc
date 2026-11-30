@@ -1,6 +1,6 @@
 ## A program with a negative `max_age` for a static folder: building the app stops it, so `puts` is never reached.
 
-import Bond from "../../bond"
+import Bond from "../../src/bond"
 
 private
 

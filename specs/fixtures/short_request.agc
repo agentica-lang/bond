@@ -1,8 +1,8 @@
 ## `Testing.request` with the headers and the body left out, and with the headers only.
 
 import HTTP from "std/http"
-import Bond from "../../bond"
-import Testing from "../../testing"
+import Bond from "../../src/bond"
+import Testing from "../../src/testing"
 
 private
 

@@ -3,7 +3,7 @@
 ##   curl -X POST -H 'content-type: application/json' -d '{"title": "buy milk"}' http://127.0.0.1:4567/todos
 ##   curl http://127.0.0.1:4567/todos/1
 
-import Bond from "../bond"
+import Bond from "../src/bond"
 
 private
 
@@ -30,15 +30,13 @@ def main() -> Void
   on_get_todos_id = handler do |conn| show_todo(store, conn) end
   on_post_todos = handler do |conn| create_todo(store, conn) end
 
-  app = (
-    Bond.app()
+  app = Bond.app()
     |> Bond.before(&Bond.log_request)
     |> Bond.get("/", on_get_root)
     |> Bond.get("/todos", on_get_todos)
     |> Bond.get("/todos/:id", on_get_todos_id)
     |> Bond.post("/todos", on_post_todos)
     |> Bond.not_found() do |conn| ok(Bond.text(conn, 404, "there is nothing at #{conn.path}")) end
-  )
 
   Bond.run(app, "127.0.0.1", PORT).unwrap!
 end

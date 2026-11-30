@@ -5,7 +5,7 @@
 ## options: a ping after 300 ms with nothing to send, and a peer silent for 1 s is dropped.
 
 import HTTP from "std/http"
-import Bond from "../../bond"
+import Bond from "../../src/bond"
 
 private
 
@@ -51,13 +51,11 @@ def chat(conn: Bond.Conn, socket: HTTP.WebSocket) -> Result[Void]
 end
 
 def main() -> Void
-  app = (
-    Bond.app()
+  app = Bond.app()
     |> Bond.get("/hello", &hello)
     |> Bond.get("/ticks", &ticks)
     |> Bond.websocket("/chat/:room", &chat, ["https://app.example.com"])
     |> Bond.websocket("/quiet/:room", &chat, [], some(HTTP.WebSocketOptions(idle_ms: 1_000, ping_ms: 300)))
-  )
 
   server = Bond.start(app, "127.0.0.1", 0).unwrap!
   puts("listening on #{Bond.local_port(server)}")

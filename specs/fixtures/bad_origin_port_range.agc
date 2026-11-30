@@ -1,6 +1,6 @@
 ## A program with an allowed origin that has a port out of 1 to 65535: building the app stops it, so `puts` is never reached.
 
-import Bond from "../../bond"
+import Bond from "../../src/bond"
 
 private
 

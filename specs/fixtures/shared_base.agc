@@ -1,7 +1,7 @@
 ## One app is the base of two others. Adding a route returns a new app, so neither sees the route of the other.
 
-import Bond from "../../bond"
-import Testing from "../../testing"
+import Bond from "../../src/bond"
+import Testing from "../../src/testing"
 
 private
 

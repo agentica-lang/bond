@@ -1,6 +1,6 @@
 ## A program with an allowed origin that is not only a scheme, a host and a port: building the app stops it, so `puts` is never reached.
 
-import Bond from "../../bond"
+import Bond from "../../src/bond"
 
 private
 

@@ -8,12 +8,12 @@
 ## ping = Testing.request(app, "GET", "/ping")
 ## ```
 
-import Apps from "src/app"
-import Uploads from "src/uploads"
-import Sessions from "src/session"
+import Apps from "app"
+import Uploads from "uploads"
+import Sessions from "session"
 import HTTP from "std/http"
-import {App} from "src/app"
-import {SessionOptions} from "src/session"
+import {App} from "app"
+import {SessionOptions} from "session"
 
 ## The client address of a request that does not choose one: `Conn.remote_addr` of the requests of `request`.
 LOOPBACK = "127.0.0.1"

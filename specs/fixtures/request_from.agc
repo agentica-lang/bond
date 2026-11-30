@@ -1,8 +1,8 @@
 ## `Testing.request_from`: the handler sees the address that the test chose, and the headers and the body are optional.
 
 import HTTP from "std/http"
-import Bond from "../../bond"
-import Testing from "../../testing"
+import Bond from "../../src/bond"
+import Testing from "../../src/testing"
 
 private
 

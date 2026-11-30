@@ -1,6 +1,6 @@
 import HTTP from "std/http"
-import Bond from "../bond"
-import Testing from "../testing"
+import Bond from "../src/bond"
+import Testing from "../src/testing"
 import Conns from "../src/conn"
 
 private
@@ -38,11 +38,9 @@ def main() -> Void
         ok(Bond.text(conn, 200, "#{user} #{token}"))
       end
 
-      app = (
-        Bond.app()
+      app = Bond.app()
         |> Bond.sessions(options)
         |> Bond.get("/", shown)
-      )
 
       cookie = try Testing.session_cookie(options, {"user": "ana"})
       headers = [HTTP.Header(name: "Cookie", value: cookie), HTTP.Header(name: "X-Token", value: "t")]

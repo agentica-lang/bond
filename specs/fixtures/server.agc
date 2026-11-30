@@ -1,6 +1,6 @@
 ## The program of `server.feature`: the app on 127.0.0.1 and a free port. It says the port on its first line.
 
-import Bond from "../../bond"
+import Bond from "../../src/bond"
 import Fixture from "app"
 
 private

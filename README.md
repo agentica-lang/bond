@@ -6,14 +6,14 @@ Documentation: https://www.agentica-lang.com/bond/
 
 ## Install
 
-Bond needs Agentica 0.31.0 or later; with Agentica 0.30, use Bond 0.11.0. The [changelog](CHANGELOG.md) has the version each release needs. In your `agentica.toml`:
+Bond needs Agentica 0.40.0 or later; with Agentica 0.31 to 0.39, use Bond 0.15.1, and with Agentica 0.30, Bond 0.11.0. The [changelog](CHANGELOG.md) has the version each release needs. In your `agentica.toml`:
 
 ```toml
 [dependencies]
-bond = { git = "https://github.com/agentica-lang/bond", tag = "0.15.1" }
+bond = { git = "https://github.com/agentica-lang/bond", tag = "0.16.0" }
 ```
 
-Or run `agentica add bond https://github.com/agentica-lang/bond --tag 0.15.1`, which writes that line, `agentica.lock` and `deps/bond/`. After you write or edit the dependencies by hand, run `agentica update` to write `agentica.lock` and `deps/`. `agentica install` does not write the lock: it puts back `deps/` from the `agentica.lock` you have, as in a fresh clone.
+Or run `agentica add bond https://github.com/agentica-lang/bond --tag 0.16.0`, which writes that line, `agentica.lock` and `deps/bond/`. After you write or edit the dependencies by hand, run `agentica update` to write `agentica.lock` and `deps/`. `agentica install` does not write the lock: it puts back `deps/` from the `agentica.lock` you have, as in a fresh clone.
 
 ## Example
 

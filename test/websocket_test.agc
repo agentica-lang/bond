@@ -1,6 +1,6 @@
 import HTTP from "std/http"
-import Bond from "../bond"
-import Testing from "../testing"
+import Bond from "../src/bond"
+import Testing from "../src/testing"
 import WebSockets from "../src/websocket"
 
 private
@@ -42,24 +42,20 @@ end
 def remember(conn: Bond.Conn) -> Result[Bond.Conn] = ok(Bond.set_session(conn, "seen", "yes"))
 
 def app() -> Bond.App
-  (
-    Bond.app()
+  Bond.app()
     |> Bond.before(&require_token)
     |> Bond.after(&overrule)
     |> Bond.websocket("/live", &silent)
     |> Bond.websocket("/private", &silent)
     |> Bond.websocket("/closed", &silent)
     |> Bond.websocket("/broken", &silent)
-  )
 end
 
 def sessions_app() -> Bond.App
-  (
-    Bond.app()
+  Bond.app()
     |> Bond.sessions(Bond.SessionOptions(secret: "a secret of at least thirty-two bytes!!"))
     |> Bond.before(&remember)
     |> Bond.websocket("/live", &silent)
-  )
 end
 
 def main() -> Void

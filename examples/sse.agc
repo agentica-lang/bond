@@ -1,7 +1,7 @@
 ## Server-sent events. Run it with `agentica examples/sse.agc` and try `curl -N http://127.0.0.1:4568/events`: each
 ## event shows when it is sent, one a second, then the stream ends.
 
-import Bond from "../bond"
+import Bond from "../src/bond"
 
 private
 

@@ -6,9 +6,9 @@
 
 import BDD from "std/bdd"
 import HTTP from "std/http"
-import Bond from "../bond"
+import Bond from "../src/bond"
 import Fixture from "fixtures/app"
-import Testing from "../testing"
+import Testing from "../src/testing"
 
 private
 
@@ -588,8 +588,7 @@ def serve_big(base: String, size: Int, request: JSON.Value) -> Result[JSON.Value
   on_get_whole = handler do |conn| Bond.send_file(conn, "#{base}/big.bin", none, none, false, 1_048_576) end
   on_get_bad_piece = handler do |conn| Bond.send_file(conn, "#{base}/big.bin", none, none, false, 16_777_217) end
 
-  app = (
-    Bond.app()
+  app = Bond.app()
     |> Bond.get("/big", on_get_big)
     |> Bond.get("/save", on_get_save)
     |> Bond.get("/pieces", on_get_pieces)
@@ -598,7 +597,6 @@ def serve_big(base: String, size: Int, request: JSON.Value) -> Result[JSON.Value
     |> Bond.static("/files", base)
     |> Bond.static("/pieces-files", base, 1_073_741_824, 0, false, 0, 4_096)
     |> Bond.static("/whole-files", base, 1_073_741_824, 0, false, 1_048_576, 1_048_576)
-  )
 
   before = Task.pending_count()
   response = ask_request(app, ask, 0, 10_000)
@@ -617,12 +615,10 @@ def keep_edit_app(ctx: BDD.Context, args: List[String]) -> BDD.Context
 
   on_get_sent = handler do |conn| Bond.send_file(conn, "#{base}/a.txt") end
 
-  app = (
-    Bond.app()
+  app = Bond.app()
     |> Bond.get("/sent", on_get_sent)
     |> Bond.static("/files", base, 1_073_741_824, 0, false, args[0].to_i!)
     |> Bond.static("/versioned", base, 1_073_741_824, 0, true, args[0].to_i!)
-  )
 
   kept = BDD.keep(ctx, APP) do |request| serve_edited(app, request) end
   BDD.after(kept) do |_| remove_folder(base) end
@@ -795,10 +791,41 @@ def over_socket(
   headers: List[HTTP.Header] = [],
 ) -> BDD.Context
   port = JSON.int(BDD.get(ctx, PORT).unwrap!).unwrap!
-  client = HTTP.client().unwrap!
-  response = HTTP.request(client, method, "http://127.0.0.1:#{port}#{path}", body.bytes, headers)
-  HTTP.close_client(client)
+  response = fetch("http://127.0.0.1:#{port}", method, path, body.bytes, headers)
   BDD.set(ctx, REPLY, JSON.from(reply_of(response.unwrap!)))
+end
+
+# One request on a connection of its own, with the whole body read (`std/http` has no pool of connections since 0.40).
+def fetch(
+  origin: String,
+  method: String,
+  target: String,
+  body: Bytes,
+  headers: List[HTTP.Header],
+) -> Result[HTTP.Response]
+  conn = try HTTP.start(origin)
+  answer = answer_of(conn, method, target, body, headers)
+  HTTP.finish(conn)
+  answer
+end
+
+def answer_of(
+  conn: HTTP.Connection,
+  method: String,
+  target: String,
+  body: Bytes,
+  headers: List[HTTP.Header],
+) -> Result[HTTP.Response]
+  head = try HTTP.send_request(conn, method, target, body, headers)
+  pieces = try body_pieces(conn, [])
+  ok(HTTP.Response(status: head.status, headers: head.headers, body: Bytes.concat(pieces)))
+end
+
+def body_pieces(conn: HTTP.Connection, seen: List[Bytes]) -> Result[List[Bytes]]
+  piece = try HTTP.read_body(conn)
+  return ok(seen) if piece.size == 0
+
+  body_pieces(conn, seen.push(piece))
 end
 
 # A chunked `POST` written by hand, since the client of `std/http` always sends a `Content-Length`. In the chunks a `~`

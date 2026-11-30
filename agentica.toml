@@ -1,7 +1,7 @@
 name = "bond"
 
-# The oldest Agentica that Bond works with: `private` and the nested builtin names are new in 0.31.0.
-agentica = "0.31.0"
+# The oldest Agentica that Bond works with: a package with a `src/` folder resolves `pkg/bond/x` only to `src/x.agc` since 0.40.0.
+agentica = "0.40.0"
 
 # Every bare `end` is followed by an empty line (AGENTS.md).
 [style]

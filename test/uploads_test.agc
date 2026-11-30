@@ -1,6 +1,6 @@
 import HTTP from "std/http"
-import Bond from "../bond"
-import Testing from "../testing"
+import Bond from "../src/bond"
+import Testing from "../src/testing"
 
 private
 
@@ -43,18 +43,14 @@ def need_file(conn: Bond.Conn) -> Result[Bond.Conn]
 end
 
 def app_with(options: Bond.UploadOptions) -> Bond.App
-  routes = (
-    Bond.app()
+  routes = Bond.app()
     |> Bond.uploads(options)
     |> Bond.post("/show", &show)
     |> Bond.post("/need", &need_file)
-  )
 
-  (
-    routes
+  routes
     |> Bond.post("/fail", &failing)
     |> Bond.get("/size", &body_size)
-  )
 end
 
 def app() -> Bond.App = app_with(LIMITS)

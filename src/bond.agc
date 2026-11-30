@@ -13,18 +13,18 @@
 ## end
 ## ```
 
-import Apps from "src/app"
-import Assigns from "src/assigns"
-import Conns from "src/conn"
-import Cookies from "src/cookies"
-import Csrf from "src/csrf"
-import Files from "src/files"
-import Filters from "src/filters"
-import Queries from "src/query"
-import Servers from "src/server"
-import Sessions from "src/session"
-import Uploads from "src/uploads"
-import WebSockets from "src/websocket"
+import Apps from "app"
+import Assigns from "assigns"
+import Conns from "conn"
+import Cookies from "cookies"
+import Csrf from "csrf"
+import Files from "files"
+import Filters from "filters"
+import Queries from "query"
+import Servers from "server"
+import Sessions from "session"
+import Uploads from "uploads"
+import WebSockets from "websocket"
 
 export Apps.App
 export Apps.app

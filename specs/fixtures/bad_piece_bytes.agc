@@ -1,7 +1,7 @@
 ## A program with a piece size below the minimum for a static folder: building the app stops it, so `puts` is never
 ## reached.
 
-import Bond from "../../bond"
+import Bond from "../../src/bond"
 
 private
 

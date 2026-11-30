@@ -4,6 +4,10 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ## [Unreleased]
 
+## [0.16.0] - 2026-11-30
+
+Needs Agentica 0.40.0 or later.
+
 ### Changed
 
 - The docs site takes the newer docs theme, and builds its versions with the theme's own script.

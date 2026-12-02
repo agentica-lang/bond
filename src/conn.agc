@@ -41,7 +41,9 @@ type Receiver = Fn[Conn, Result[Conn]]
 ## (`"127.0.0.1"`, `"::1"`; `HTTP.Request.remote_addr`), and `""` for a `Conn` built by hand. Behind a proxy or a load
 ## balancer it is the address of the proxy: Bond does not read `X-Forwarded-For` or `Forwarded`, since any client can
 ## send them. `assigns` holds the values that a filter gave for the handler (`assign` and `assigned`, `assigns.agc`),
-## as `JSON.Value`. A new `Conn` answers 200 with no body, has an empty session, no assigns, no upgrade and no form.
+## as `JSON.Value`. `cookie_jar` is the `Cookie` header as `Bond.cookies` last read it (`cookies.agc`), so a later read
+## of the same header does not parse it again. A new `Conn` answers 200 with no body, has an empty session, no assigns,
+## no upgrade, no form and no jar.
 struct Conn
   method: String
   path: String
@@ -61,6 +63,13 @@ struct Conn
   form: Optional[Form] = none
   remote_addr: String = ""
   assigns: Map[String, JSON.Value] = {}
+  cookie_jar: Optional[CookieJar] = none
+end
+
+## The cookies of a request read from `source`, the text of its `Cookie` headers (`cookies.agc`).
+struct CookieJar
+  source: String
+  values: Map[String, String]
 end
 
 ## A file of a `multipart/form-data` request, saved by `Bond.uploads`. `name` is the name of the form field. `filename`

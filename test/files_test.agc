@@ -85,5 +85,29 @@ def main() -> Void
       try Test.eq(answer.status, 206)
       Test.assert(pairs(answer).include?("content-range=bytes 1-2/4"), "content-range")
     end,
+    Test.test("the headers of the request are read once: the first value of each name, and an empty one is there") do
+      headers = Files.asked(
+        request([
+          HTTP.Header(name: "range", value: "bytes=0-0"),
+          HTTP.Header(name: "range", value: "bytes=1-2"),
+          HTTP.Header(name: "if-none-match", value: ""),
+          HTTP.Header(name: "if-modified-since", value: "Fri, 01 Jan 2100 00:00:00 GMT"),
+        ]),
+      )
+
+      try Test.eq(headers.range, some("bytes=0-0"))
+      try Test.eq(headers.if_none_match, some(""))
+      try Test.eq(headers.accept_encoding, none)
+      try Test.assert(Files.asked_range?(headers), "a range")
+      # An empty `If-None-Match` names no tag, and the date is not read when it is there.
+      conn = request([
+        HTTP.Header(name: "if-none-match", value: ""),
+        HTTP.Header(name: "if-modified-since", value: "Fri, 01 Jan 2100 00:00:00 GMT"),
+      ])
+
+      try Test.eq(Files.respond(conn, rep(), "x.css", some("body".bytes)).unwrap!.status, 200)
+      dated = request([HTTP.Header(name: "if-modified-since", value: "Fri, 01 Jan 2100 00:00:00 GMT")])
+      Test.eq(Files.respond(dated, rep(), "x.css", some("body".bytes)).unwrap!.status, 304)
+    end,
   ])
 end

@@ -147,16 +147,19 @@ def signature(secret: String, name: String, payload: String) -> Bytes
 end
 
 def load(options: SessionOptions, conn: Conn) -> Result[Conn]
-  case Cookies.cookies(conn).get(options.name)
+  # The cookies stay in the conn, so a handler that reads one does not parse the header again.
+  read = Cookies.jar(conn)
+  jarred = conn.with(cookie_jar: some(read))
+  case read.values.get(options.name)
     some(value) ->
       case unseal(options, value)
         ok(opened) ->
           # A cookie that an old secret signed is written again with the current one.
-          ok(conn.with(session: opened.data, session_changed: opened.key > 0 and not opened.data.empty?))
-        error(_) -> ok(conn)
+          ok(jarred.with(session: opened.data, session_changed: opened.key > 0 and not opened.data.empty?))
+        error(_) -> ok(jarred)
       end
 
-    none -> ok(conn)
+    none -> ok(jarred)
   end
 end
 

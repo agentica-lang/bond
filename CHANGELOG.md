@@ -4,6 +4,10 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ## [Unreleased]
 
+### Changed
+
+- A file answer (`send_file`, the static folders) reads the request headers it needs in one pass, a static folder splits its prefix once and skips a path that cannot be under it without splitting it, and the cookies that `Bond.sessions` read stay in the conn (`cookie_jar`), so `Bond.cookie` in a handler does not parse the header again.
+
 ## [0.16.0] - 2026-11-30
 
 Needs Agentica 0.40.0 or later.

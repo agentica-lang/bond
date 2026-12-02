@@ -2,6 +2,7 @@ import HTTP from "std/http"
 import Bond from "../src/bond"
 import Testing from "../src/testing"
 import Conns from "../src/conn"
+import Cookies from "../src/cookies"
 
 private
 
@@ -17,6 +18,15 @@ end
 
 def main() -> Void
   Test.run([
+    Test.test("the cookies kept in the conn are those of its Cookie header, and a new header is read again") do
+      conn = request([HTTP.Header(name: "cookie", value: "a=1; b=2")])
+      read = Cookies.jar(conn)
+      try Test.eq(read.values.get("b"), some("2"))
+      kept = conn.with(cookie_jar: some(read.with(values: {"a": "kept"})))
+      try Test.eq(Cookies.cookies(kept).get("a"), some("kept"))
+      changed = kept.with(headers: [HTTP.Header(name: "Cookie", value: "a=3")])
+      Test.eq(Cookies.cookies(changed), {"a": "3"})
+    end,
     Test.test("a request header is found by a name in any case, and the first one wins") do
       conn = request([
         HTTP.Header(name: "host", value: "a"),

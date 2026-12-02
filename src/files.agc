@@ -41,6 +41,16 @@ struct Rep
   piece_bytes: Int = 65_536
 end
 
+## The request headers that a file answer reads, each the first value of its name (`none` when the request has none):
+## `asked` reads them in one pass over the headers.
+struct Asked
+  accept_encoding: Optional[String] = none
+  range: Optional[String] = none
+  if_range: Optional[String] = none
+  if_none_match: Optional[String] = none
+  if_modified_since: Optional[String] = none
+end
+
 ## Answers with the file at `path`: its type from `std/mime` (a text type with `; charset=utf-8`), `Content-Length`,
 ## `ETag` and `Last-Modified` (the size and the time of the last change, with no read of the file),
 ## `Accept-Ranges: bytes` and `X-Content-Type-Options: nosniff`. `some(name)` as the `attachment` adds
@@ -127,20 +137,41 @@ def describe(type_name: String, attachment: Optional[String], info: File.Info, c
   rep.with(cache_control: cache, attachment: attachment)
 end
 
+## The headers of the request that a file answer reads. The names of `conn.headers` are in lowercase
+## (`Conns.from_request`), as `Conns.request_header` takes them.
+def asked(conn: Conn) -> Asked
+  found = Asked()
+  for field in conn.headers
+    if ASKED_NAMES.include?(field.name)
+      found = with_asked(found, field.name, field.value)
+    end
+  end
+
+  found
+end
+
 ## Whether the request asks for a part of the file, which a compressed answer cannot give.
-def ranged?(conn: Conn) -> Bool = not request_range(conn).empty?
+def ranged?(conn: Conn) -> Bool = asked_range?(asked(conn))
+
+## `ranged?` for the headers that `asked` read.
+def asked_range?(headers: Asked) -> Bool = not range_of(headers).empty?
 
 ## Answers with the bytes described by `rep`: a 304 for a conditional request that the validators satisfy, else a 200,
 ## 206 or 416 for the range. The bytes are `loaded` when the caller has them, else the file at `path` (the one that
 ## `rep` describes, for `Rep.size` bytes), read whole when it fits in one piece and in pieces when it does not.
 def respond(conn: Conn, rep: Rep, path: String, loaded: Optional[Bytes]) -> Result[Conn]
+  respond_asked(conn, asked(conn), rep, path, loaded)
+end
+
+## `respond` with the request headers that `asked` read from `conn`, for a caller that has read them already.
+def respond_asked(conn: Conn, headers: Asked, rep: Rep, path: String, loaded: Optional[Bytes]) -> Result[Conn]
   Conns.close_stream(conn)
   bare = conn.with(response_stream: none, response_length: none)
-  if (conn.method == "GET" or conn.method == "HEAD") and not_modified?(bare, rep)
+  if (conn.method == "GET" or conn.method == "HEAD") and not_modified?(headers, rep)
     return ok(validated(bare, rep).with(status: 304, response_body: "".bytes))
   end
 
-  slice = slice_of(request_range(bare), rep.size)
+  slice = slice_of(range_of(headers), rep.size)
   typed = headed(bare, rep, slice)
   return ok(typed.with(status: slice.status, response_body: "".bytes)) if slice.status == 416 or slice.size == 0
 
@@ -181,6 +212,9 @@ def read_whole(path: String, size: Int) -> Result[Bytes]
 end
 
 private
+
+# The names that `asked` reads.
+ASKED_NAMES = Set.new(["accept-encoding", "range", "if-range", "if-none-match", "if-modified-since"])
 
 # The `Rep`s that `describe` made, by size, time and name, without the policy (`cache_control`, `attachment`). When it
 # holds `MAX_DESCRIBED` it is emptied.
@@ -259,16 +293,19 @@ end
 
 # Whether the validators of the request say that the client has the bytes: `If-None-Match` when there is one, else
 # `If-Modified-Since` (RFC 9110 section 13.2.2). A date that is not in the form of `Dates.parse` is ignored.
-def not_modified?(conn: Conn, rep: Rep) -> Bool
-  tags = Conns.request_header(conn, "if-none-match")
-  return matches?(tags.unwrap!, rep.etag) if tags.ok?
+def not_modified?(headers: Asked, rep: Rep) -> Bool
+  case headers.if_none_match
+    some(tags) -> return matches?(tags, rep.etag)
+    none -> nil
+  end
 
-  since = Conns.request_header(conn, "if-modified-since")
-  return false if not since.ok?
-
-  case Dates.parse(since.unwrap!)
-    some(seconds) -> rep.modified <= seconds
+  case headers.if_modified_since
     none -> false
+    some(since) ->
+      case Dates.parse(since)
+        some(seconds) -> rep.modified <= seconds
+        none -> false
+      end
   end
 end
 
@@ -362,10 +399,22 @@ def smaller(a: Int, b: Int) -> Int
 end
 
 # The `Range` of the request, or "" when it has none or has `If-Range`.
-def request_range(conn: Conn) -> String
-  return "" if Conns.request_header(conn, "if-range").ok?
+def range_of(headers: Asked) -> String
+  return "" if headers.if_range.some?
 
-  Conns.request_header(conn, "range").unwrap_or("")
+  headers.range.unwrap_or("")
+end
+
+# Keeps the first value of each name, as `Conns.request_header` finds it.
+def with_asked(found: Asked, name: String, value: String) -> Asked
+  case name
+    "accept-encoding" if found.accept_encoding.none? -> found.with(accept_encoding: some(value))
+    "range" if found.range.none? -> found.with(range: some(value))
+    "if-range" if found.if_range.none? -> found.with(if_range: some(value))
+    "if-none-match" if found.if_none_match.none? -> found.with(if_none_match: some(value))
+    "if-modified-since" if found.if_modified_since.none? -> found.with(if_modified_since: some(value))
+    _ -> found
+  end
 end
 
 # The headers of the answer, for any `slice`: the validators, the type, the ranges, the `Content-Range` of a part, the

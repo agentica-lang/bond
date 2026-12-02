@@ -18,7 +18,8 @@ MISS = "not a static file"
 ## served. `max_age` is the seconds that a cache may keep a file (0 is "ask each time"). With `fingerprint`, a name that
 ## has a fingerprint is kept for a year, whatever `max_age` is. A file of at most `piece_bytes` is read in one call,
 ## and kept in `entries` while `cache_bytes` (0: not at all) allows it, with `used` counting the bytes. An `early` mount
-## answers its files before the filters and the routes (`serve_early`).
+## answers its files before the filters and the routes (`serve_early`). `segments` are those of the prefix, which
+## `make_mount` splits once.
 struct Mount
   prefix: String
   root: String
@@ -30,6 +31,7 @@ struct Mount
   entries: ATS[String, Entry]
   used: ATS[String, Int]
   early: Bool = false
+  segments: List[String] = []
 end
 
 ## A small file in memory: the path that `stat` checks (the folder joined with the names of the request), the `size`
@@ -75,6 +77,7 @@ def make_mount(
     entries: entries,
     used: used,
     early: early,
+    segments: Pattern.segments(prefix),
   )
 end
 
@@ -160,7 +163,13 @@ end
 # The segments of the path after the prefix of the mount, as the client sent them (not decoded), when there is at least
 # one. Prefix and path are compared segment by segment, so /assetsx is not under /assets.
 def below(mount: Mount, path: String) -> Result[List[String]]
-  wanted = Pattern.segments(mount.prefix)
+  wanted = mount.segments
+  # A path that has not the text of each segment of the prefix is not under it: most requests are not for a file, and
+  # this tells them apart without splitting them.
+  for part in wanted
+    return error(MISS) if not path.include?(part)
+  end
+
   found = Pattern.segments(path)
   return error(MISS) if found.size <= wanted.size
 
@@ -179,16 +188,17 @@ def answer(mount: Mount, parts: List[String], conn: Conn) -> Result[Conn]
   # The path as the client wrote it is looked up, and only a path that is the real name of its file is ever stored (see
   # `send_found`), so a hit skips `decode` and `locate`: it costs the `stat` of the file, and for a text file and
   # a client
-  # that takes gzip the `stat` of its `.gz` path too.
-  case cached(mount, parts.join("/"), conn)
-    some(entry) -> return reply(conn, entry)
+  # that takes gzip the `stat` of its `.gz` path too. The request headers that the answer reads are read once.
+  headers = Files.asked(conn)
+  case cached(mount, parts.join("/"), headers)
+    some(entry) -> return reply(conn, headers, entry)
     none -> nil
   end
 
   names = try decode(parts)
   found = try locate(mount, names)
   # Not `names`, which are decoded: `%62ig.css` is another spelling of `big.css`, and only the real name is a key.
-  send_found(mount, found, names.last, found.relative == parts.join("/"), conn)
+  send_found(mount, found, names.last, found.relative == parts.join("/"), conn, headers)
 end
 
 # Each segment is decoded, and then refused when it could leave the folder or name something that is not a plain file
@@ -260,14 +270,21 @@ end
 # read whole by a `GET` and kept; any other is answered by `Files.respond`, which reads a small one whole and a big
 # one in pieces, so a big file costs no memory. An entry is stored only under the real name of its file (not `%62ig`,
 # `Big` on a folder that ignores the case, or a link), so one file has one entry, and no spelling of a name makes more.
-def send_found(mount: Mount, found: Located, name: String, canonical: Bool, conn: Conn) -> Result[Conn]
+def send_found(
+  mount: Mount,
+  found: Located,
+  name: String,
+  canonical: Bool,
+  conn: Conn,
+  headers: Files.Asked,
+) -> Result[Conn]
   size = found.info.size_bytes
   return error("the static file #{name} is over #{mount.max_bytes} bytes") if size > mount.max_bytes
 
   described = Files.describe(name, none, found.info, cache_control(mount, name))
   text = described.type.end_with?(Files.TEXT_CHARSET)
   plain = described.with(vary: text, piece_bytes: mount.piece_bytes)
-  gzip = text and accepts_gzip?(conn) and not Files.ranged?(conn)
+  gzip = text and whole_gzip?(headers)
   if size <= mount.piece_bytes and size + ENTRY_OVERHEAD <= mount.cache_bytes / 2 and conn.method == "GET"
     near: Optional[Located] = none
     if text
@@ -281,10 +298,10 @@ def send_found(mount: Mount, found: Located, name: String, canonical: Bool, conn
         remember(mount, found.relative, entry)
       end
 
-      return reply(conn, entry)
+      return reply(conn, headers, entry)
     end
 
-    return send_uncached(mount, found, plain, near, gzip, conn)
+    return send_uncached(mount, found, plain, near, gzip, conn, headers)
   end
 
   far: Optional[Located] = none
@@ -292,7 +309,7 @@ def send_found(mount: Mount, found: Located, name: String, canonical: Bool, conn
     far = sibling(mount, found)
   end
 
-  send_uncached(mount, found, plain, far, gzip, conn)
+  send_uncached(mount, found, plain, far, gzip, conn, headers)
 end
 
 # Whether the entry of a file of `size` bytes with this `.gz` file fits the cache. A `.gz` file that does not (over
@@ -315,19 +332,20 @@ def send_uncached(
   twin: Optional[Located],
   gzip: Bool,
   conn: Conn,
+  headers: Files.Asked,
 ) -> Result[Conn]
   if gzip
     case twin
       some(zipped) ->
         # A `.gz` file that changes after the check is not an error: the file as it is answers.
-        served = Files.respond(conn, zipped_of(plain, zipped.info), zipped.file, none)
+        served = Files.respond_asked(conn, headers, zipped_of(plain, zipped.info), zipped.file, none)
         return served if served.ok?
 
       none -> nil
     end
   end
 
-  sent = Files.respond(conn, plain, found.file, none)
+  sent = Files.respond_asked(conn, headers, plain, found.file, none)
   return error("the static file #{found.relative} cannot be read") if not sent.ok?
 
   sent
@@ -420,22 +438,23 @@ end
 
 # The answer for an entry: the `.gz` bytes for a client that takes gzip and asks for the whole file (a part of a
 # compressed file is not a part of the file), else the bytes as they are.
-def reply(conn: Conn, entry: Entry) -> Result[Conn]
+def reply(conn: Conn, headers: Files.Asked, entry: Entry) -> Result[Conn]
   case entry.zipped
     some(rep) ->
-      if accepts_gzip?(conn) and not Files.ranged?(conn)
-        return Files.respond(conn, rep, entry.path, some(entry.zipped_body))
-      end
+      return Files.respond_asked(conn, headers, rep, entry.path, some(entry.zipped_body)) if whole_gzip?(headers)
 
     none -> nil
   end
 
-  Files.respond(conn, entry.rep, entry.path, some(entry.body))
+  Files.respond_asked(conn, headers, entry.rep, entry.path, some(entry.body))
 end
 
+# Whether the client takes gzip and asks for the whole file (a part of a compressed file is not a part of the file).
+def whole_gzip?(headers: Files.Asked) -> Bool = accepts_gzip?(headers) and not Files.asked_range?(headers)
+
 # Whether `Accept-Encoding` lists gzip with a quality above 0 (`gzip;q=0` refuses it).
-def accepts_gzip?(conn: Conn) -> Bool
-  header = Conns.request_header(conn, "accept-encoding").unwrap_or("")
+def accepts_gzip?(headers: Files.Asked) -> Bool
+  header = headers.accept_encoding.unwrap_or("")
   header.split(",").any? do |item| gzip_item?(item) end
 end
 
@@ -454,18 +473,19 @@ def zero_quality?(param: String) -> Bool
 end
 
 # The entry of the key when the file is the one it was made from: a `stat` with the same size and time of change (none
-# for a trusted entry). For a text file and a client that takes gzip (`conn`) its `.gz` path must also be as it was: a
+# for a trusted entry). For a text file and a client that takes gzip (`headers`) its `.gz` path must also be as it
+# was: a
 # `.gz` that was rewritten, that came after the entry (a deploy that copies the file first) or that went away makes the
 # entry stale. An edit that keeps both size and time (inside one second) is not seen, as with the `ETag`. A stale entry
 # is dropped and the request goes the long way, which makes a new one.
-def cached(mount: Mount, key: String, conn: Conn) -> Optional[Entry]
+def cached(mount: Mount, key: String, headers: Files.Asked) -> Optional[Entry]
   return none if mount.cache_bytes == 0
 
   found = mount.entries.get(key)
   return none if not found.ok?
 
   entry = found.unwrap!
-  return some(entry) if entry.trusted or (unchanged?(entry) and twin_unchanged?(entry, conn))
+  return some(entry) if entry.trusted or (unchanged?(entry) and twin_unchanged?(entry, headers))
 
   drop(mount, key, entry)
   none
@@ -473,8 +493,8 @@ end
 
 # Whether the `.gz` path is as the entry saw it, asked only when the answer could be the `.gz` file: a text file, and a
 # client that takes gzip and asks for the whole file.
-def twin_unchanged?(entry: Entry, conn: Conn) -> Bool
-  return true if not entry.rep.vary or not accepts_gzip?(conn) or Files.ranged?(conn)
+def twin_unchanged?(entry: Entry, headers: Files.Asked) -> Bool
+  return true if not entry.rep.vary or not whole_gzip?(headers)
 
   twin_stamp(entry.path) == entry.twin
 end

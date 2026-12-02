@@ -6,11 +6,18 @@ import {Conn} from "conn"
 
 ## The `Cookie` header of the request read into a map from name to value: the first value of a name wins, and the
 ## values are as the client sent them (not decoded). More than one `Cookie` header is read as one. Read it once and
-## take the cookies from the map when a handler needs several.
-def cookies(conn: Conn) -> Map[String, String]
-  sent = conn.headers.select do |field| field.name.downcase == "cookie" end
-  values = sent.map do |field| field.value end
-  C.parse(values.join("; "))
+## take the cookies from the map when a handler needs several. A conn that `Bond.sessions` loaded keeps the map, so a
+## read of the same header costs no parse.
+def cookies(conn: Conn) -> Map[String, String] = jar(conn).values
+
+## Internal, for `session.agc`: the cookies of the request, the kept ones when the header is the one they were read
+## from. Keep it in the conn (`cookie_jar`) for the later reads.
+def jar(conn: Conn) -> Conns.CookieJar
+  source = header_text(conn)
+  case conn.cookie_jar
+    some(kept) if kept.source == source -> kept
+    _ -> Conns.CookieJar(source: source, values: C.parse(source))
+  end
 end
 
 ## The value of a cookie of the request, or an error when it is not there. A missing cookie is not a mistake of the
@@ -56,5 +63,20 @@ end
 
 private
 
+# The length of the name `cookie`: a header name of another length is not compared in lowercase.
+COOKIE_NAME_LENGTH = 6
+
 # The date of a deleted cookie, for the clients that ignore Max-Age.
 EPOCH = "Thu, 01 Jan 1970 00:00:00 GMT"
+
+# The text of the `Cookie` headers of the request, joined as one.
+def header_text(conn: Conn) -> String
+  values: List[String] = []
+  for field in conn.headers
+    if field.name.length == COOKIE_NAME_LENGTH and field.name.downcase == "cookie"
+      values = values.push(field.value)
+    end
+  end
+
+  values.join("; ")
+end

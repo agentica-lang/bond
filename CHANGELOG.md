@@ -4,6 +4,10 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ## [Unreleased]
 
+### Changed
+
+- Fewer header reads and cookie parses per request (static files, `send_file`, sessions).
+
 ## [0.16.0] - 2026-11-30
 
 Needs Agentica 0.40.0 or later.

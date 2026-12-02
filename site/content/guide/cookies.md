@@ -6,7 +6,7 @@ description: Read the cookies of a request and set or delete them in the answer,
 
 # Cookies
 
-`Bond.cookies(conn)` reads the `Cookie` header into a `Map[String, String]`, with `std/cookie`. The first value of a name wins, and the values are as the client sent them: not decoded or unquoted. More than one `Cookie` header is read as one. `Bond.cookie(conn, "sid")` gives one value as a `Result`.
+`Bond.cookies(conn)` reads the `Cookie` header into a `Map[String, String]`, with `std/cookie`. The first value of a name wins, and the values are as the client sent them: not decoded or unquoted. More than one `Cookie` header is read as one. `Bond.cookie(conn, "sid")` gives one value as a `Result`. In an app with `Bond.sessions`, a handler that reads a cookie does not parse the header again.
 
 A cookie that is not there is a plain `error`, like `Bond.param` and `Bond.request_header` (a first visit has no cookie, which is no mistake of the client), unlike `Bond.query`, where a missing name is a 400. So `try Bond.cookie(conn, "sid")` on a first visit is a 500: use `unwrap_or` or `case`, for example with a redirect to the login page.
 

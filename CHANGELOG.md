@@ -4,6 +4,10 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ## [Unreleased]
 
+## [0.16.1] - 2026-12-02
+
+Needs Agentica 0.40.0 or later.
+
 ### Changed
 
 - Fewer header reads and cookie parses per request (static files, `send_file`, sessions).
@@ -281,7 +285,10 @@ First release. Needs Agentica 0.16.0 or later.
 - A documentation site with a guide page for each part, including one on HTML escaping with `HTML.escape`; `make site-samples` checks every sample.
 - The behavior is specified as Gherkin features in `specs/`, run by `agentica test`.
 
-[unreleased]: https://github.com/agentica-lang/bond/compare/0.15.0...HEAD
+[unreleased]: https://github.com/agentica-lang/bond/compare/0.16.1...HEAD
+[0.16.1]: https://github.com/agentica-lang/bond/compare/0.16.0...0.16.1
+[0.16.0]: https://github.com/agentica-lang/bond/compare/0.15.1...0.16.0
+[0.15.1]: https://github.com/agentica-lang/bond/compare/0.15.0...0.15.1
 [0.15.0]: https://github.com/agentica-lang/bond/compare/0.14.0...0.15.0
 [0.14.0]: https://github.com/agentica-lang/bond/compare/0.13.1...0.14.0
 [0.13.1]: https://github.com/agentica-lang/bond/compare/0.13.0...0.13.1

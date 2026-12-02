@@ -6,7 +6,7 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ### Changed
 
-- A file answer (`send_file`, the static folders) reads the request headers it needs in one pass, a static folder splits its prefix once and skips a path that cannot be under it without splitting it, and the cookies that `Bond.sessions` read stay in the conn (`cookie_jar`), so `Bond.cookie` in a handler does not parse the header again.
+- Fewer header reads and cookie parses per request (static files, `send_file`, sessions).
 
 ## [0.16.0] - 2026-11-30
 

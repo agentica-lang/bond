@@ -186,9 +186,8 @@ def answer(mount: Mount, parts: List[String], conn: Conn) -> Result[Conn]
   end
 
   # The path as the client wrote it is looked up, and only a path that is the real name of its file is ever stored (see
-  # `send_found`), so a hit skips `decode` and `locate`: it costs the `stat` of the file, and for a text file and
-  # a client
-  # that takes gzip the `stat` of its `.gz` path too. The request headers that the answer reads are read once.
+  # `send_found`), so a hit skips `decode` and `locate`: it costs the `stat` of the file, and for a text file and a
+  # client that takes gzip the `stat` of its `.gz` path too. The request headers that the answer reads are read once.
   headers = Files.asked(conn)
   case cached(mount, parts.join("/"), headers)
     some(entry) -> return reply(conn, headers, entry)
@@ -474,9 +473,9 @@ end
 
 # The entry of the key when the file is the one it was made from: a `stat` with the same size and time of change (none
 # for a trusted entry). For a text file and a client that takes gzip (`headers`) its `.gz` path must also be as it
-# was: a
-# `.gz` that was rewritten, that came after the entry (a deploy that copies the file first) or that went away makes the
-# entry stale. An edit that keeps both size and time (inside one second) is not seen, as with the `ETag`. A stale entry
+# was: a `.gz` that was rewritten, that came after the entry (a deploy that copies the file first) or that went away
+# makes the entry stale. An edit that keeps both size and time (inside one second) is not seen, as with the `ETag`. A
+# stale entry
 # is dropped and the request goes the long way, which makes a new one.
 def cached(mount: Mount, key: String, headers: Files.Asked) -> Optional[Entry]
   return none if mount.cache_bytes == 0
